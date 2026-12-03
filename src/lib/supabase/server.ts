@@ -33,11 +33,21 @@ export async function createClient() {
   );
 }
 
+// Service-role client. Must NOT inherit the caller's session cookies: when a
+// session is present, createServerClient sends that user's JWT as the
+// Authorization header and PostgREST runs as `authenticated`, so RLS blocks
+// writes the service role is meant to perform (e.g. public census inserts).
 export async function createAdminClient() {
-  const cookieStore = await cookies();
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    makeOptions(cookieStore)
+    {
+      cookies: {
+        getAll() {
+          return [];
+        },
+        setAll() {},
+      },
+    }
   );
 }
