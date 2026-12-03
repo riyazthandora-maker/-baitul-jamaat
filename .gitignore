@@ -31,3 +31,8 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# Credentials
+credentials.txt
+scripts/backfill-credentials.csv
+.claude/settings.local.json

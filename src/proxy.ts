@@ -47,10 +47,14 @@ export async function proxy(request: NextRequest) {
     return supabaseResponse;
   }
 
-  // --- Public masjid registration routes (check masjid active by code) ---
+  // --- Public masjid routes (check masjid active by code) ---
+  //   /masjids/{code}/…      → member self-registration
+  //   /api/masjids/{code}/…  → registration/info/ocr APIs
+  //   /census/{code}         → public household census form
   const masjidPageMatch = pathname.match(/^\/masjids\/([^/]+)/);
   const masjidApiMatch = pathname.match(/^\/api\/masjids\/([^/]+)/);
-  const masjidCodeMatch = masjidPageMatch ?? masjidApiMatch;
+  const censusPageMatch = pathname.match(/^\/census\/([^/]+)/);
+  const masjidCodeMatch = masjidPageMatch ?? masjidApiMatch ?? censusPageMatch;
 
   if (masjidCodeMatch) {
     const code = masjidCodeMatch[1].toUpperCase();

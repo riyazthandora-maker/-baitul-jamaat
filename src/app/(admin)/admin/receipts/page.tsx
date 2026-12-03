@@ -144,7 +144,7 @@ export default async function ReceiptsPage({
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-sm">{contact?.name ?? "External contact"}</p>
                     <p className="text-xs text-gray-400">
-                      {r.receipt_number} · {new Date(r.created_at).toLocaleDateString("en-IN")}
+                      {r.receipt_number} · {new Date(r.date + "T00:00:00").toLocaleDateString("en-IN")}
                       {r.remarks && ` · ${r.remarks}`}
                     </p>
                   </div>

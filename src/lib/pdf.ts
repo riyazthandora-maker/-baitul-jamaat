@@ -839,3 +839,172 @@ export async function generateMemberStatementPdf(
 
   return doc.save();
 }
+
+// ── Census report ─────────────────────────────────────────────────────────
+
+export async function generateCensusReportPdf(report: {
+  masjid: { name: string; address: string | null };
+  summary: {
+    familiesWithCensus: number;
+    totalFamilies: number;
+    membersWithCensus: number;
+    totalActiveMembers: number;
+  };
+  families: Array<{
+    family_name: string;
+    house_head_name: string | null;
+    area: string | null;
+    residence_type: string | null;
+    ration_card: string | null;
+    mobile: string | null;
+  }>;
+  members: Array<{
+    full_name: string;
+    member_number: string | null;
+    blood_group: string | null;
+    marital_status: string | null;
+    job_sector: string | null;
+    is_orphan: boolean;
+  }>;
+}): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const regular = await doc.embedFont(StandardFonts.Helvetica);
+
+  const fit = (text: string | null | undefined, font: PDFFont, size: number, maxWidth: number) => {
+    let t = sanitizeForFont(text ?? "", font);
+    if (font.widthOfTextAtSize(t, size) <= maxWidth) return t;
+    while (t.length > 0 && font.widthOfTextAtSize(t + "...", size) > maxWidth) t = t.slice(0, -1);
+    return t + "...";
+  };
+
+  function addPage() {
+    const p = doc.addPage([595, 842]);
+    const { width, height } = p.getSize();
+    p.drawRectangle({ x: 0, y: height - 54, width, height: 54, color: GREEN });
+    p.drawText("CENSUS REPORT", { x: 40, y: height - 24, size: 16, font: bold, color: rgb(1, 1, 1) });
+    p.drawText(fit(report.masjid.name, regular, 9, 340), { x: 40, y: height - 40, size: 9, font: regular, color: GOLD });
+    p.drawText(`Generated ${new Date().toLocaleDateString("en-IN")}`, {
+      x: width - 190, y: height - 32, size: 9, font: regular, color: GOLD,
+    });
+    return { page: p, width, y: height - 70 };
+  }
+
+  let { page, width, y } = addPage();
+
+  // Summary box
+  page.drawRectangle({ x: 38, y: y - 54, width: width - 76, height: 64, color: LIGHT_GREEN });
+  const col = (width - 76) / 4;
+  const stats = [
+    { label: "Families with census", value: `${report.summary.familiesWithCensus}/${report.summary.totalFamilies}` },
+    { label: "Members with census", value: `${report.summary.membersWithCensus}/${report.summary.totalActiveMembers}` },
+    { label: "Family census rows", value: String(report.families.length) },
+    { label: "Member census rows", value: String(report.members.length) },
+  ];
+  stats.forEach((s, i) => {
+    const cx = 38 + col * i + col / 2;
+    page.drawText(s.value, {
+      x: cx - bold.widthOfTextAtSize(s.value, 20) / 2, y: y - 12, size: 20, font: bold, color: GREEN,
+    });
+    page.drawText(s.label, {
+      x: cx - regular.widthOfTextAtSize(s.label, 7) / 2, y: y - 32, size: 7, font: regular, color: GRAY,
+    });
+  });
+  y -= 72;
+  drawHRule(page, y, width, GOLD);
+  y -= 18;
+
+  // Family section
+  page.drawText("FAMILY CENSUS", { x: 40, y, size: 10, font: bold, color: GREEN });
+  y -= 16;
+
+  const familyCols = [
+    { key: "family", label: "Family", x: 44, w: 130 },
+    { key: "head", label: "House head", x: 180, w: 100 },
+    { key: "area", label: "Area", x: 286, w: 80 },
+    { key: "residence", label: "Residence", x: 370, w: 64 },
+    { key: "ration", label: "Ration", x: 440, w: 55 },
+    { key: "mobile", label: "Mobile", x: 500, w: 52 },
+  ];
+
+  function familyHeader() {
+    page.drawRectangle({ x: 38, y: y - 5, width: width - 76, height: 18, color: GREEN });
+    for (const c of familyCols) {
+      page.drawText(c.label, { x: c.x, y: y, size: 8, font: bold, color: rgb(1, 1, 1) });
+    }
+    y -= 20;
+  }
+  familyHeader();
+
+  if (report.families.length === 0) {
+    page.drawText("No family census records.", { x: 44, y, size: 8, font: regular, color: GRAY });
+    y -= 14;
+  }
+  for (const f of report.families) {
+    if (y < 70) {
+      ({ page, width, y } = addPage());
+      familyHeader();
+    }
+    const cells = [
+      { c: familyCols[0], v: f.family_name },
+      { c: familyCols[1], v: f.house_head_name },
+      { c: familyCols[2], v: f.area },
+      { c: familyCols[3], v: f.residence_type },
+      { c: familyCols[4], v: f.ration_card },
+      { c: familyCols[5], v: f.mobile },
+    ];
+    for (const { c, v } of cells) {
+      page.drawText(fit(v, regular, 8, c.w), { x: c.x, y, size: 8, font: regular, color: BLACK });
+    }
+    y -= 13;
+  }
+
+  // Member section
+  y -= 14;
+  if (y < 90) ({ page, width, y } = addPage());
+  page.drawText("MEMBER CENSUS", { x: 40, y, size: 10, font: bold, color: GREEN });
+  y -= 16;
+
+  const memberCols = [
+    { label: "Member", x: 44, w: 150 },
+    { label: "Number", x: 200, w: 80 },
+    { label: "Blood", x: 286, w: 40 },
+    { label: "Marital", x: 332, w: 70 },
+    { label: "Job sector", x: 408, w: 80 },
+    { label: "Orphan", x: 494, w: 50 },
+  ];
+
+  function memberHeader() {
+    page.drawRectangle({ x: 38, y: y - 5, width: width - 76, height: 18, color: GREEN });
+    for (const c of memberCols) {
+      page.drawText(c.label, { x: c.x, y: y, size: 8, font: bold, color: rgb(1, 1, 1) });
+    }
+    y -= 20;
+  }
+  memberHeader();
+
+  if (report.members.length === 0) {
+    page.drawText("No member census records.", { x: 44, y, size: 8, font: regular, color: GRAY });
+    y -= 14;
+  }
+  for (const m of report.members) {
+    if (y < 70) {
+      ({ page, width, y } = addPage());
+      memberHeader();
+    }
+    const cells = [
+      { c: memberCols[0], v: m.full_name },
+      { c: memberCols[1], v: m.member_number },
+      { c: memberCols[2], v: m.blood_group },
+      { c: memberCols[3], v: m.marital_status },
+      { c: memberCols[4], v: m.job_sector },
+      { c: memberCols[5], v: m.is_orphan ? "Yes" : "No" },
+    ];
+    for (const { c, v } of cells) {
+      page.drawText(fit(v, regular, 8, c.w), { x: c.x, y, size: 8, font: regular, color: BLACK });
+    }
+    y -= 13;
+  }
+
+  return doc.save();
+}

@@ -14,6 +14,7 @@ import MemberStatusToggle from "@/components/MemberStatusToggle";
 import MemberResetPasswordButton from "@/components/MemberResetPasswordButton";
 import AdminMemberEditForm from "@/components/AdminMemberEditForm";
 import AdminChangeRequestReview from "@/components/AdminChangeRequestReview";
+import AdminMemberCensusForm from "@/components/AdminMemberCensusForm";
 
 export default async function MemberReviewPage({
   params,
@@ -31,6 +32,14 @@ export default async function MemberReviewPage({
     .maybeSingle();
 
   if (!member) notFound();
+
+  const { data: memberCensus } = await supabase
+    .from("member_census")
+    .select(
+      "father_name, blood_group, physical_condition, marital_status, job_place, job_sector, religious_education, secular_education, relationship_to_head, is_orphan, census_year, status, verified_at"
+    )
+    .eq("member_id", id)
+    .maybeSingle();
 
   // Get signed URL for photo only (identity documents are not stored)
   let photoSignedUrl: string | null = null;
@@ -160,6 +169,11 @@ export default async function MemberReviewPage({
           )}
         </dl>
       </div>
+
+      {/* Census — personal section */}
+      {member.status !== "pending" && (
+        <AdminMemberCensusForm memberId={id} census={memberCensus ?? null} />
+      )}
 
       {/* Approve / Reject (only for pending) */}
       {member.status === "pending" && (
