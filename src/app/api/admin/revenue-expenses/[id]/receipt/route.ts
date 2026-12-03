@@ -38,6 +38,7 @@ export async function GET(
   const pdfBytes = await generateReceiptPdf({
     receipt_number: entry.receipt_number,
     created_at: entry.created_at,
+    receipt_date: entry.date,
     amount: entry.amount,
     notes: entry.remarks,
     title: "REVENUE RECEIPT",
