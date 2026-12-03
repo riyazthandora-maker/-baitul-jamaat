@@ -5,14 +5,16 @@ import { Download } from "lucide-react";
 export default function QrDownloadButton({
   qrDataUrl,
   masjidCode,
+  filePrefix = "registration-qr",
 }: {
   qrDataUrl: string;
   masjidCode: string;
+  filePrefix?: string;
 }) {
   function download() {
     const a = document.createElement("a");
     a.href = qrDataUrl;
-    a.download = `registration-qr-${masjidCode}.png`;
+    a.download = `${filePrefix}-${masjidCode}.png`;
     a.click();
   }
   return (
